@@ -44,11 +44,20 @@ cuts the 7-Zip archive out of Mozilla's installer and unpacks it with Windows' b
 (or 7-Zip if you have it), giving a portable copy in `%LOCALAPPDATA%\Helium`. Windows, macOS and
 Linux take the same options (on Windows, write `.\helium.cmd` instead of `./helium`).
 
+If the automatic download doesn't work, download the Firefox installer yourself from
+[mozilla.org](https://www.mozilla.org/firefox/all/#product-desktop-esr) and point Helium at it:
+
+```powershell
+.\helium.cmd --installer "$HOME\Downloads\Firefox Setup 153.8.0esr.exe"
+```
+
+It's checked the same way: it must be signed by Mozilla or match Mozilla's published checksums.
+
 ## What Helium changes
 
 | Area | Helium |
 | --- | --- |
-| Start page | Helium page with private search and shortcuts, for new tabs and Home |
+| Start page | Helium page for new tabs and Home: your own shortcuts, a greeting, a choice of search engine and five accent colours named after noble gases (⚙ in the corner) |
 | Look | Dark theme with a helium-glow accent, rounded tabs, pill address bar, Helium icon and window title |
 | Search | DuckDuckGo by default (change it in Settings → Search) |
 | Tracking | Strict tracking protection: trackers, cryptominers, fingerprinters, email trackers; third-party cookies partitioned |

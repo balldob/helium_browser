@@ -42,6 +42,8 @@ Options:
   --private            Open a private window
   --setup              Download Firefox and set up Helium (done automatically on first run)
   --update             Re-download the latest Firefox ESR and re-apply Helium
+  --installer <file>   Set up from a Firefox installer you downloaded yourself
+                       (e.g. "Firefox Setup 153.8.0esr.exe" from mozilla.org)
   --install-shortcut   Add Helium to the Start menu and desktop
   --reset-profile      Delete Helium's profile (bookmarks, history, logins!) and start fresh
   --uninstall          Remove the downloaded engine, Helium's profile and shortcuts
@@ -154,8 +156,9 @@ function Resolve-MozillaDownload([string]$Url) {
 
 # Is this file the installer Mozilla built? Prefer Windows' signature check;
 # if Windows can't finish it (e.g. it hasn't fetched the root certificate
-# yet), compare the SHA-256 against the checksums Mozilla publishes.
-function Test-MozillaInstaller([string]$File, [string]$InstallerUrl) {
+# yet), compare the SHA-256 against the checksums Mozilla publishes for
+# $Release. With $Relative empty, any installer listed for the release counts.
+function Test-MozillaInstaller([string]$File, [string]$Release, [string]$Relative) {
   $signature = Get-AuthenticodeSignature -FilePath $File
   $signedByMozilla = $signature.SignerCertificate -and $signature.SignerCertificate.Subject -match 'O=Mozilla Corporation'
   if ($signature.Status -eq 'Valid' -and $signedByMozilla) { return $true }
@@ -172,59 +175,80 @@ function Test-MozillaInstaller([string]$File, [string]$InstallerUrl) {
   if ($read -lt 2 -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) {
     $preview = ([Text.Encoding]::UTF8.GetString($head, 0, $read) -replace '\s+', ' ').Trim()
     if ($preview.Length -gt 160) { $preview = $preview.Substring(0, 160) + '...' }
-    Write-Log "the download is not a Windows program ($size bytes). It starts with: $preview"
-    Write-Log 'Your network (for example a school or work web filter) probably blocked the download and sent a web page instead.'
+    Write-Log "the file is not a Windows program ($size bytes). It starts with: $preview"
+    Write-Log 'If it was downloaded, your network (for example a school or work web filter) probably sent a web page instead.'
     return $false
   }
 
   Write-Log "Windows could not finish the signature check ($($signature.Status)); checking Mozilla's published checksum instead..."
-  if ($InstallerUrl -notmatch '^https://download-installer\.cdn\.mozilla\.net/pub/firefox/releases/([^/]+)/(.+)$') {
-    Write-Log "unexpected installer address: $InstallerUrl"
+  if (-not $Release) {
+    Write-Log 'unknown Firefox version, so there is no checksum list to compare with'
     return $false
   }
-  $release = $Matches[1]
-  $relative = [Uri]::UnescapeDataString($Matches[2])
   $sumsFile = "$File.SHA256SUMS"
   try {
-    Invoke-WebRequest -Uri "https://archive.mozilla.org/pub/firefox/releases/$release/SHA256SUMS" -OutFile $sumsFile -UseBasicParsing
+    Invoke-WebRequest -Uri "https://archive.mozilla.org/pub/firefox/releases/$Release/SHA256SUMS" -OutFile $sumsFile -UseBasicParsing
   } catch {
     Write-Log "could not download Mozilla's checksums ($($_.Exception.Message))"
     return $false
   }
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $File).Hash
   $expected = $null
   foreach ($line in Get-Content -Path $sumsFile) {
-    if ($line -match '^([0-9a-fA-F]{64})\s+(.+)$' -and $Matches[2] -eq $relative) { $expected = $Matches[1]; break }
+    if ($line -notmatch '^([0-9a-fA-F]{64})\s+(.+)$') { continue }
+    $hash = $Matches[1].ToUpperInvariant()
+    $path = $Matches[2]
+    if ($Relative) {
+      if ($path -eq $Relative) { $expected = $hash; break }
+    } elseif ($hash -eq $actual -and $path -like '*.exe') {
+      $expected = $hash; break
+    }
   }
   if (-not $expected) {
-    Write-Log "Mozilla's checksum list has no entry for $relative"
+    if ($Relative) { Write-Log "Mozilla's checksum list has no entry for $Relative" }
+    else { Write-Log "this file isn't any of the Windows installers Mozilla lists for Firefox $Release" }
     return $false
   }
-  $actual = (Get-FileHash -Algorithm SHA256 -Path $File).Hash
-  if ($actual -ne $expected.ToUpperInvariant()) {
-    Write-Log "checksum mismatch for $relative ($size bytes): got $actual, Mozilla lists $($expected.ToUpperInvariant())"
+  if ($actual -ne $expected) {
+    Write-Log "checksum mismatch for $Relative ($size bytes): got $actual, Mozilla lists $expected"
     return $false
   }
   return $true
 }
 
-function Install-Engine {
-  $os = Get-DownloadOs
-  $url = "https://download.mozilla.org/?product=$Product&os=$os&lang=$LangCode"
+# Install the engine from Mozilla's website, or from a Firefox installer the
+# user already downloaded ($LocalInstaller). Either way it must be Mozilla's.
+function Install-Engine([string]$LocalInstaller) {
   $work = Join-Path ([IO.Path]::GetTempPath()) ('helium-setup-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force -Path $work | Out-Null
   try {
     $setup = Join-Path $work 'firefox-setup.exe'
-    Write-Log "downloading Firefox engine ($Product, $os, $LangCode)..."
-    try {
-      $installerUrl = Resolve-MozillaDownload $url
-      Invoke-WebRequest -Uri $installerUrl -OutFile $setup -UseBasicParsing
-    } catch {
-      Stop-Helium "download failed: $url ($($_.Exception.Message))"
+    if ($LocalInstaller) {
+      if (-not (Test-Path -LiteralPath $LocalInstaller -PathType Leaf)) { Stop-Helium "file not found: $LocalInstaller" }
+      Write-Log "using $LocalInstaller"
+      Copy-Item -LiteralPath $LocalInstaller -Destination $setup
+      # Mozilla names its installers "Firefox Setup <version>.exe".
+      $release = $null
+      if ((Split-Path -Leaf $LocalInstaller) -match '^Firefox Setup ([0-9][0-9A-Za-z.]*)( \(\d+\))?\.exe$') { $release = $Matches[1] }
+      $relative = ''
+    } else {
+      $os = Get-DownloadOs
+      $url = "https://download.mozilla.org/?product=$Product&os=$os&lang=$LangCode"
+      Write-Log "downloading Firefox engine ($Product, $os, $LangCode)..."
+      try {
+        $installerUrl = Resolve-MozillaDownload $url
+        Invoke-WebRequest -Uri $installerUrl -OutFile $setup -UseBasicParsing
+      } catch {
+        Stop-Helium "download failed: $url ($($_.Exception.Message))"
+      }
+      $null = $installerUrl -match '/pub/firefox/releases/([^/]+)/(.+)$'
+      $release = $Matches[1]
+      $relative = [Uri]::UnescapeDataString($Matches[2])
     }
 
     # Only ever unpack a build that came from Mozilla.
-    if (-not (Test-MozillaInstaller $setup $installerUrl)) {
-      Stop-Helium 'the downloaded file could not be verified as Mozilla''s Firefox installer, so it was not used'
+    if (-not (Test-MozillaInstaller $setup $release $relative)) {
+      Stop-Helium 'the file could not be verified as Mozilla''s Firefox installer, so it was not used'
     }
 
     Write-Log 'unpacking...'
@@ -313,7 +337,9 @@ function Start-Helium([string[]]$FirefoxArgs) {
 }
 
 $passthrough = New-Object System.Collections.Generic.List[string]
-foreach ($arg in $args) {
+$cliArgs = @($args)
+for ($i = 0; $i -lt $cliArgs.Count; $i++) {
+  $arg = $cliArgs[$i]
   switch -Exact ($arg) {
     { $_ -in '-h', '--help', '/?' } { Show-Usage; exit 0 }
     '--version' {
@@ -332,6 +358,11 @@ foreach ($arg in $args) {
       exit 0
     }
     '--update' { Install-Engine; exit 0 }
+    '--installer' {
+      if ($i + 1 -ge $cliArgs.Count) { Stop-Helium 'usage: helium --installer "C:\path\to\Firefox Setup 153.8.0esr.exe"' }
+      Install-Engine $cliArgs[$i + 1]
+      exit 0
+    }
     '--install-shortcut' { Install-Shortcuts; exit 0 }
     '--reset-profile' {
       if (-not (Confirm-Action "Delete $ProfileDir (bookmarks, history, saved logins)?")) { exit 1 }
