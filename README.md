@@ -13,26 +13,36 @@ so you always get Mozilla's signed builds and security updates.
 ```sh
 git clone https://github.com/balldob/helium_browser.git
 cd helium_browser
-./helium                     # first run downloads the engine (~85 MB), then opens Helium
-./helium --install-desktop   # optional (Linux): add Helium to your app menu
+./helium
 ```
+
+The first run downloads the engine (about 85 MB), then opens Helium. On Linux,
+`./helium --install-desktop` adds Helium to your app menu.
 
 Requirements: `bash` and `curl`. On first launch Firefox shows its one-time Terms of Use notice,
 because the engine is Mozilla's software.
 
 ## Quick start (Windows 10 and 11)
 
-```bat
+In PowerShell or Command Prompt:
+
+```powershell
 git clone https://github.com/balldob/helium_browser.git
 cd helium_browser
-helium.cmd                      :: first run downloads the engine, then opens Helium
-helium.cmd --install-shortcut   :: optional: add Helium to the Start menu and desktop
+.\helium.cmd
+```
+
+The first run downloads the engine (about 90 MB), then opens Helium. To add Helium to the Start
+menu and desktop, run:
+
+```powershell
+.\helium.cmd --install-shortcut
 ```
 
 No admin rights or installer are needed. Helium checks that the download is signed by Mozilla,
 cuts the 7-Zip archive out of Mozilla's installer and unpacks it with Windows' built-in `tar.exe`
 (or 7-Zip if you have it), giving a portable copy in `%LOCALAPPDATA%\Helium`. Windows, macOS and
-Linux take the same options.
+Linux take the same options (on Windows, write `.\\helium.cmd` instead of `./helium`).
 
 ## What Helium changes
 
