@@ -164,8 +164,24 @@ function Test-MozillaInstaller([string]$File, [string]$InstallerUrl) {
     return $false
   }
 
+  # Not a Windows program at all? Then something on the network replaced it.
+  $size = (Get-Item $File).Length
+  $head = New-Object byte[] 512
+  $stream = [IO.File]::OpenRead($File)
+  try { $read = $stream.Read($head, 0, $head.Length) } finally { $stream.Dispose() }
+  if ($read -lt 2 -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) {
+    $preview = ([Text.Encoding]::UTF8.GetString($head, 0, $read) -replace '\s+', ' ').Trim()
+    if ($preview.Length -gt 160) { $preview = $preview.Substring(0, 160) + '...' }
+    Write-Log "the download is not a Windows program ($size bytes). It starts with: $preview"
+    Write-Log 'Your network (for example a school or work web filter) probably blocked the download and sent a web page instead.'
+    return $false
+  }
+
   Write-Log "Windows could not finish the signature check ($($signature.Status)); checking Mozilla's published checksum instead..."
-  if ($InstallerUrl -notmatch '^https://download-installer\.cdn\.mozilla\.net/pub/firefox/releases/([^/]+)/(.+)$') { return $false }
+  if ($InstallerUrl -notmatch '^https://download-installer\.cdn\.mozilla\.net/pub/firefox/releases/([^/]+)/(.+)$') {
+    Write-Log "unexpected installer address: $InstallerUrl"
+    return $false
+  }
   $release = $Matches[1]
   $relative = [Uri]::UnescapeDataString($Matches[2])
   $sumsFile = "$File.SHA256SUMS"
@@ -184,7 +200,11 @@ function Test-MozillaInstaller([string]$File, [string]$InstallerUrl) {
     return $false
   }
   $actual = (Get-FileHash -Algorithm SHA256 -Path $File).Hash
-  return ($actual -eq $expected.ToUpperInvariant())
+  if ($actual -ne $expected.ToUpperInvariant()) {
+    Write-Log "checksum mismatch for $relative ($size bytes): got $actual, Mozilla lists $($expected.ToUpperInvariant())"
+    return $false
+  }
+  return $true
 }
 
 function Install-Engine {
