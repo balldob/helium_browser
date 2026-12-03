@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action https:">
+  <title>New Tab</title>
+  <link rel="icon" href="icon.svg">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-2: #1f2330;
+      --text: #e8eaf2;
+      --muted: #9aa1b5;
+      --glow: #ffb08f;
+      --glow-2: #ff8fb4;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f4f2;
+        --surface: #ffffff;
+        --surface-2: #efebe8;
+        --text: #1b1d26;
+        --muted: #646a7d;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--glow) 16%, transparent), transparent 70%),
+        radial-gradient(40rem 25rem at 85% 110%, color-mix(in srgb, var(--glow-2) 10%, transparent), transparent 70%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      padding: 2rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      user-select: none;
+    }
+    .brand img { width: 64px; height: 64px; }
+    .brand h1 {
+      margin: 0;
+      font-size: 3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffc6a8, var(--glow-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 40px color-mix(in srgb, var(--glow) 30%, transparent);
+    }
+    .clock {
+      color: var(--muted);
+      font-size: 1rem;
+      margin-top: -1.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+    form {
+      width: min(640px, 100%);
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+      border-radius: 999px;
+      padding: .35rem .4rem .35rem 1.1rem;
+      box-shadow: 0 10px 30px -15px rgba(0,0,0,.5);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    form:focus-within {
+      border-color: color-mix(in srgb, var(--glow) 70%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 18%, transparent), 0 10px 30px -15px rgba(0,0,0,.5);
+    }
+    form svg { width: 18px; height: 18px; stroke: var(--muted); fill: none; stroke-width: 1.6; flex: none; }
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 1.05rem;
+      padding: .55rem 0;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: .6rem 1.2rem;
+      font: inherit;
+      font-weight: 600;
+      color: #1a1010;
+      background: linear-gradient(135deg, #ffc6a8, var(--glow-2));
+      cursor: pointer;
+    }
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, 96px);
+      justify-content: center;
+      gap: 1rem;
+      width: min(720px, 100%);
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .5rem;
+      text-decoration: none;
+      color: var(--text);
+      font-size: .85rem;
+      padding: .9rem .25rem .7rem;
+      border-radius: 16px;
+      transition: background .15s, transform .15s;
+    }
+    .tile:hover, .tile:focus-visible {
+      background: color-mix(in srgb, var(--text) 7%, transparent);
+      transform: translateY(-2px);
+      outline: none;
+    }
+    .tile .ico {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.3rem;
+      color: var(--glow);
+      overflow: hidden;
+    }
+    .tile .ico img { width: 28px; height: 28px; }
+    .tile span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    footer {
+      position: fixed;
+      bottom: 1rem;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="brand">
+    <img src="icon.svg" alt="">
+    <h1>Helium</h1>
+  </div>
+  <div class="clock" id="clock"></div>
+
+  <form action="https://duckduckgo.com/" method="get" role="search">
+    <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+    <input name="q" placeholder="Search the web privately" aria-label="Search" autofocus>
+    <button type="submit">Search</button>
+  </form>
+
+  <nav class="tiles" id="tiles" aria-label="Shortcuts"></nav>
+
+  <footer>Light, private and fast — powered by the Firefox engine.</footer>
+
+  <script>
+    const SITES = [
+      ["Wikipedia", "https://www.wikipedia.org/"],
+      ["YouTube", "https://www.youtube.com/"],
+      ["GitHub", "https://github.com/"],
+      ["Reddit", "https://www.reddit.com/"],
+      ["Hacker News", "https://news.ycombinator.com/"],
+      ["OpenStreetMap", "https://www.openstreetmap.org/"],
+      ["MDN", "https://developer.mozilla.org/"],
+      ["Archive", "https://archive.org/"],
+    ];
+
+    const tiles = document.getElementById("tiles");
+    for (const [name, url] of SITES) {
+      const a = document.createElement("a");
+      a.className = "tile";
+      a.href = url;
+      const ico = document.createElement("span");
+      ico.className = "ico";
+      ico.textContent = name[0];
+      const img = new Image();
+      img.alt = "";
+      img.onload = () => { ico.textContent = ""; ico.append(img); };
+      img.src = new URL("/favicon.ico", url).href;
+      const label = document.createElement("span");
+      label.textContent = name;
+      a.append(ico, label);
+      tiles.append(a);
+    }
+
+    const clock = document.getElementById("clock");
+    function tick() {
+      const now = new Date();
+      const h = now.getHours();
+      const greeting = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+      clock.textContent = `${greeting} · ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    }
+    tick();
+    setInterval(tick, 10000);
+  </script>
+</body>
+</html>

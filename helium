@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Helium — a private, good-looking browser built on the Firefox engine.
+#
+# Helium is official Firefox ESR plus a layer of Helium files (autoconfig,
+# enterprise policies, theme and start page) and its own profile. This script
+# downloads Firefox on first run, applies the layer, and launches it.
+#
+# Usage: ./helium [options] [URL...]   (./helium --help for options)
+
+set -euo pipefail
+
+HELIUM_VERSION="0.1.0"
+SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+OVERLAY_DIR="$SRC_DIR/runtime"
+PRODUCT="${HELIUM_FIREFOX_PRODUCT:-firefox-esr-latest-ssl}"
+LANG_CODE="${HELIUM_LANG:-en-US}"
+
+case "$(uname -s)" in
+  Darwin)
+    PLATFORM=mac
+    HELIUM_HOME="${HELIUM_HOME:-$HOME/Library/Application Support/Helium}"
+    ;;
+  Linux)
+    PLATFORM=linux
+    HELIUM_HOME="${HELIUM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/helium}"
+    ;;
+  *)
+    echo "helium: unsupported platform $(uname -s) (Linux and macOS are supported)" >&2
+    exit 1
+    ;;
+esac
+
+PROFILE_DIR="${HELIUM_PROFILE:-$HELIUM_HOME/profile}"
+if [[ $PLATFORM == mac ]]; then
+  APP_DIR="$HELIUM_HOME/Helium Engine.app"
+  INSTALL_DIR="$APP_DIR/Contents/Resources"   # where distribution/ and defaults/ live
+  FIREFOX_BIN="$APP_DIR/Contents/MacOS/firefox"
+else
+  INSTALL_DIR="$HELIUM_HOME/firefox"
+  FIREFOX_BIN="$INSTALL_DIR/firefox"
+fi
+
+log() { printf '\033[38;5;216mhelium:\033[0m %s\n' "$*" >&2; }
+die() { printf 'helium: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<EOF
+Helium $HELIUM_VERSION — a private browser built on the Firefox engine.
+
+Usage: helium [options] [URL...]
+
+Options:
+  --private            Open a private window
+  --setup              Download Firefox and set up Helium (done automatically on first run)
+  --update             Re-download the latest Firefox ESR and re-apply Helium
+  --install-desktop    Add Helium to your application menu (Linux)
+  --reset-profile      Delete Helium's profile (bookmarks, history, logins!) and start fresh
+  --uninstall          Remove the downloaded engine and Helium's profile
+  --where              Print where Helium keeps its files
+  --version            Print Helium and engine versions
+  -h, --help           Show this help
+
+Any other options are passed to Firefox (e.g. --new-window, --kiosk).
+
+Environment:
+  HELIUM_HOME          Data directory (default: $HELIUM_HOME)
+  HELIUM_PROFILE       Profile directory (default: \$HELIUM_HOME/profile)
+  HELIUM_LANG          Firefox language to download, e.g. de, fr, pt-BR (default: en-US)
+  HELIUM_FIREFOX_PRODUCT  Mozilla product to download (default: firefox-esr-latest-ssl;
+                       use firefox-latest-ssl for the regular release channel)
+EOF
+}
+
+download_os() {
+  if [[ $PLATFORM == mac ]]; then
+    echo osx
+  else
+    case "$(uname -m)" in
+      x86_64 | amd64) echo linux64 ;;
+      aarch64 | arm64) echo linux64-aarch64 ;;
+      *) die "unsupported CPU $(uname -m)" ;;
+    esac
+  fi
+}
+
+# Download official Firefox from Mozilla and unpack it as Helium's engine.
+install_engine() {
+  command -v curl >/dev/null || die "curl is required to download the Firefox engine"
+  local os url tmp
+  os="$(download_os)"
+  url="https://download.mozilla.org/?product=${PRODUCT}&os=${os}&lang=${LANG_CODE}"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/helium-setup.XXXXXX")"
+  trap 'rm -rf "$tmp"' RETURN
+
+  log "downloading Firefox engine ($PRODUCT, $os, $LANG_CODE)…"
+  curl -fL --retry 3 --progress-bar -o "$tmp/firefox.pkg" "$url" \
+    || die "download failed: $url"
+
+  mkdir -p "$HELIUM_HOME"
+  if [[ $PLATFORM == mac ]]; then
+    local mnt="$tmp/mnt"
+    mkdir -p "$mnt"
+    hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/firefox.pkg"
+    rm -rf "$APP_DIR"
+    cp -R "$mnt/"*.app "$APP_DIR"
+    hdiutil detach -quiet "$mnt"
+    # The bundle is modified below, so re-sign it ad hoc to keep Gatekeeper happy.
+    xattr -dr com.apple.quarantine "$APP_DIR" 2>/dev/null || true
+  else
+    log "unpacking…"
+    tar -xf "$tmp/firefox.pkg" -C "$tmp"
+    [[ -x "$tmp/firefox/firefox" ]] || die "unexpected archive layout"
+    rm -rf "$INSTALL_DIR"
+    mv "$tmp/firefox" "$INSTALL_DIR"
+  fi
+  apply_overlay
+  log "installed $("$FIREFOX_BIN" --version 2>/dev/null || echo Firefox) as Helium's engine"
+}
+
+# Copy Helium's layer (autoconfig, policies, theme, start page, icons) into
+# the engine. Runs on every launch so edits to this repo apply immediately.
+apply_overlay() {
+  [[ -d "$OVERLAY_DIR" ]] || die "missing $OVERLAY_DIR"
+  mkdir -p "$INSTALL_DIR/defaults/pref" "$INSTALL_DIR/distribution" "$INSTALL_DIR/helium"
+  cp -f "$OVERLAY_DIR/helium.cfg" "$INSTALL_DIR/helium.cfg"
+  cp -f "$OVERLAY_DIR/defaults/pref/autoconfig.js" "$INSTALL_DIR/defaults/pref/autoconfig.js"
+  cp -f "$OVERLAY_DIR/distribution/policies.json" "$INSTALL_DIR/distribution/policies.json"
+  cp -Rf "$OVERLAY_DIR/helium/." "$INSTALL_DIR/helium/"
+
+  # Window and taskbar icons (Linux uses these PNGs from the install dir).
+  local icons="$INSTALL_DIR/browser/chrome/icons/default"
+  if [[ $PLATFORM == linux && -d "$icons" ]]; then
+    for size in 16 32 48 64 128; do
+      [[ -f "$SRC_DIR/assets/icons/helium-$size.png" ]] \
+        && cp -f "$SRC_DIR/assets/icons/helium-$size.png" "$icons/default$size.png"
+    done
+  fi
+  if [[ $PLATFORM == mac ]]; then
+    codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+  fi
+}
+
+install_desktop() {
+  [[ $PLATFORM == linux ]] || die "--install-desktop is only needed on Linux"
+  local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  local icon_root="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+  mkdir -p "$apps"
+  for size in 16 32 48 64 128 256; do
+    mkdir -p "$icon_root/${size}x${size}/apps"
+    cp -f "$SRC_DIR/assets/icons/helium-$size.png" "$icon_root/${size}x${size}/apps/helium-browser.png"
+  done
+  mkdir -p "$icon_root/scalable/apps"
+  cp -f "$OVERLAY_DIR/helium/icon.svg" "$icon_root/scalable/apps/helium-browser.svg"
+  sed "s|@HELIUM@|$SRC_DIR/helium|g" "$SRC_DIR/assets/helium.desktop" > "$apps/helium-browser.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" >/dev/null 2>&1 || true
+  command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "$icon_root" >/dev/null 2>&1 || true
+  log "added Helium to your application menu ($apps/helium-browser.desktop)"
+}
+
+confirm() {
+  local reply
+  read -r -p "$1 [y/N] " reply
+  [[ $reply == [yY]* ]]
+}
+
+launch() {
+  [[ -x "$FIREFOX_BIN" ]] || install_engine
+  apply_overlay
+  mkdir -p "$PROFILE_DIR"
+  local args=(--profile "$PROFILE_DIR")
+  [[ $PLATFORM == linux ]] && args+=(--name helium-browser --class Helium)
+  exec "$FIREFOX_BIN" "${args[@]}" "$@"
+}
+
+main() {
+  local passthrough=()
+  while (($#)); do
+    case "$1" in
+      -h | --help) usage; exit 0 ;;
+      --version)
+        echo "Helium $HELIUM_VERSION"
+        [[ -x "$FIREFOX_BIN" ]] && echo "Engine: $("$FIREFOX_BIN" --version 2>/dev/null)"
+        exit 0
+        ;;
+      --where)
+        echo "data:    $HELIUM_HOME"
+        echo "engine:  $INSTALL_DIR"
+        echo "profile: $PROFILE_DIR"
+        exit 0
+        ;;
+      --setup)
+        if [[ -x "$FIREFOX_BIN" ]]; then apply_overlay; log "already set up"; else install_engine; fi
+        exit 0
+        ;;
+      --update) install_engine; exit 0 ;;
+      --install-desktop) install_desktop; exit 0 ;;
+      --reset-profile)
+        confirm "Delete $PROFILE_DIR (bookmarks, history, saved logins)?" || exit 1
+        rm -rf "$PROFILE_DIR"; log "profile reset"; exit 0
+        ;;
+      --uninstall)
+        confirm "Remove $HELIUM_HOME, including your Helium profile?" || exit 1
+        rm -rf "$HELIUM_HOME"
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/helium-browser.desktop"
+        log "uninstalled"; exit 0
+        ;;
+      --private) passthrough+=(--private-window) ;;
+      *) passthrough+=("$1") ;;
+    esac
+    shift
+  done
+  launch "${passthrough[@]+"${passthrough[@]}"}"
+}
+
+main "$@"

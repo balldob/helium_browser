@@ -1,0 +1,102 @@
+/* Helium browser theme.
+ * Loaded by helium.cfg as a user sheet; the @-moz-document rule keeps it
+ * scoped to the browser window so web pages are never affected. */
+
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  :root {
+    --helium-bg: #0f1117;
+    --helium-surface: #171a23;
+    --helium-surface-2: #1f2330;
+    --helium-surface-3: #2a2f3f;
+    --helium-text: #e8eaf2;
+    --helium-muted: #9aa1b5;
+    --helium-glow: #ffb08f;       /* the peach glow of a helium discharge tube */
+    --helium-glow-2: #ff8fb4;
+
+    --lwt-accent-color: var(--helium-bg) !important;
+    --lwt-text-color: var(--helium-text) !important;
+    --toolbox-bgcolor: var(--helium-bg) !important;
+    --toolbox-bgcolor-inactive: var(--helium-bg) !important;
+    --toolbox-textcolor: var(--helium-text) !important;
+    --toolbox-textcolor-inactive: var(--helium-muted) !important;
+    --toolbar-bgcolor: var(--helium-surface) !important;
+    --toolbar-color: var(--helium-text) !important;
+    --toolbar-field-background-color: var(--helium-surface-2) !important;
+    --toolbar-field-color: var(--helium-text) !important;
+    --toolbar-field-focus-background-color: var(--helium-surface-2) !important;
+    --toolbar-field-focus-color: var(--helium-text) !important;
+    --toolbar-field-focus-border-color: var(--helium-glow) !important;
+    --toolbar-field-border-color: transparent !important;
+    --toolbarbutton-icon-fill: var(--helium-text) !important;
+    --toolbarbutton-hover-background: color-mix(in srgb, var(--helium-text) 10%, transparent) !important;
+    --toolbarbutton-active-background: color-mix(in srgb, var(--helium-text) 18%, transparent) !important;
+    --toolbarbutton-icon-fill-attention: var(--helium-glow) !important;
+    --tab-selected-bgcolor: var(--helium-surface) !important;
+    --tab-selected-textcolor: var(--helium-text) !important;
+    --tab-hover-background-color: color-mix(in srgb, var(--helium-text) 7%, transparent) !important;
+    --tab-loading-fill: var(--helium-glow) !important;
+    --focus-outline-color: var(--helium-glow) !important;
+    --color-accent-primary: var(--helium-glow) !important;
+    --color-accent-primary-hover: #ffc4ab !important;
+    --color-accent-primary-active: #ffd6c5 !important;
+    --button-text-color-primary: #1a1010 !important;
+    --arrowpanel-background: var(--helium-surface) !important;
+    --arrowpanel-color: var(--helium-text) !important;
+    --arrowpanel-border-color: var(--helium-surface-3) !important;
+    --urlbarView-highlight-background: color-mix(in srgb, var(--helium-glow) 22%, transparent) !important;
+    --urlbarView-highlight-color: var(--helium-text) !important;
+    --chrome-content-separator-color: var(--helium-bg) !important;
+    --sidebar-background-color: var(--helium-bg) !important;
+    --sidebar-text-color: var(--helium-text) !important;
+    --tabs-navbar-separator-color: transparent !important;
+  }
+
+  #navigator-toolbox {
+    border-bottom: none !important;
+  }
+
+  /* Rounded, softly-lit tabs. */
+  .tabbrowser-tab .tab-background {
+    border-radius: 9px !important;
+  }
+  .tabbrowser-tab[selected] .tab-background {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--helium-glow) 35%, transparent),
+      0 0 12px -4px color-mix(in srgb, var(--helium-glow) 60%, transparent) !important;
+  }
+  .tabbrowser-tab[selected] .tab-label {
+    font-weight: 600;
+  }
+
+  /* Address bar: pill-shaped with a glow when focused. */
+  #urlbar:not([open]) > .urlbar-background {
+    border-radius: 999px !important;
+  }
+  #urlbar[focused]:not([open]) > .urlbar-background {
+    outline: none !important;
+    border: 1px solid color-mix(in srgb, var(--helium-glow) 70%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--helium-glow) 20%, transparent) !important;
+  }
+  #urlbar[open] > .urlbar-background {
+    border-radius: 14px !important;
+    border: 1px solid var(--helium-surface-3) !important;
+  }
+
+  .urlbarView-row[selected] {
+    border-radius: 8px !important;
+  }
+
+  /* Accent on the loading throbber and progress. */
+  .tab-throbber[busy]::before {
+    fill: var(--helium-glow) !important;
+  }
+
+  #PersonalToolbar {
+    background: var(--helium-surface) !important;
+  }
+
+  /* Private windows get a subtle pink edge. */
+  :root[privatebrowsingmode="temporary"] #navigator-toolbox {
+    box-shadow: inset 0 2px 0 var(--helium-glow-2) !important;
+  }
+}
