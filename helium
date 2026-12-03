@@ -25,7 +25,7 @@ case "$(uname -s)" in
     HELIUM_HOME="${HELIUM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/helium}"
     ;;
   *)
-    echo "helium: unsupported platform $(uname -s) (Linux and macOS are supported)" >&2
+    echo "helium: unsupported platform $(uname -s) (Linux and macOS use this script; on Windows run helium.cmd)" >&2
     exit 1
     ;;
 esac

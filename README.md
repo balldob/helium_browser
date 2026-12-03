@@ -20,6 +20,20 @@ cd helium_browser
 Requirements: `bash` and `curl`. On first launch Firefox shows its one-time Terms of Use notice,
 because the engine is Mozilla's software.
 
+## Quick start (Windows 10 and 11)
+
+```bat
+git clone https://github.com/balldob/helium_browser.git
+cd helium_browser
+helium.cmd                      :: first run downloads the engine, then opens Helium
+helium.cmd --install-shortcut   :: optional: add Helium to the Start menu and desktop
+```
+
+No admin rights or installer are needed. Helium checks that the download is signed by Mozilla,
+cuts the 7-Zip archive out of Mozilla's installer and unpacks it with Windows' built-in `tar.exe`
+(or 7-Zip if you have it), giving a portable copy in `%LOCALAPPDATA%\Helium`. Windows, macOS and
+Linux take the same options.
+
 ## What Helium changes
 
 | Area | Helium |
@@ -54,7 +68,8 @@ channel instead of ESR).
 ## How it works
 
 ```
-helium                         launcher: downloads Firefox, applies the layer, starts it
+helium                         launcher for Linux and macOS: downloads Firefox, applies the layer, starts it
+helium.cmd, helium.ps1         the same launcher for Windows
 runtime/                       copied into the Firefox install on every launch
   helium.cfg                   autoconfig: new-tab page, theme, window title, default prefs
   defaults/pref/autoconfig.js  tells Firefox to load helium.cfg
@@ -63,17 +78,21 @@ runtime/                       copied into the Firefox install on every launch
 assets/                        icons and the Linux desktop entry
 ```
 
-Data lives in `~/.local/share/helium` on Linux and `~/Library/Application Support/Helium` on
-macOS. Firefox keeps updating itself in place, and Helium's layer is re-applied each launch.
+Data lives in `~/.local/share/helium` on Linux, `~/Library/Application Support/Helium` on
+macOS and `%LOCALAPPDATA%\Helium` on Windows. Firefox keeps updating itself in place, and Helium's layer is re-applied each launch.
 
 To customize further, edit the files in `runtime/` and restart Helium. You can also add your own
 `userChrome.css` to the profile's `chrome/` folder, as in Firefox.
 
 ## Notes
 
-- Tested on Linux x86-64 with Firefox 153 ESR. The macOS path (download the `.dmg`, ad-hoc
-  re-sign the modified app) is written but hasn't been tested on a Mac yet. Windows isn't
-  supported yet.
+- Tested on Linux x86-64 with Firefox 153 ESR. The Windows launcher's unpacking method was
+  tested against Mozilla's Windows installer, but the script itself hasn't been run on Windows
+  yet. The macOS path (download the `.dmg`, ad-hoc re-sign the modified app) hasn't been tested
+  on a Mac yet.
+- On Windows, the Start-menu shortcut starts the engine directly, so after editing `runtime/`,
+  run `helium.cmd` once to re-apply the changes. The window and taskbar may still show the
+  Firefox icon, since that comes from Mozilla's signed `firefox.exe`.
 - Some built-in Firefox pages (the private-browsing page, About dialog, error pages) still say
   Firefox, because their text ships inside Mozilla's signed build.
 - Helium isn't affiliated with or endorsed by Mozilla. Firefox is a trademark of the Mozilla
