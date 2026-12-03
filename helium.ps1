@@ -116,7 +116,75 @@ function Expand-FirefoxInstaller([string]$SetupExe, [string]$WorkDir) {
     }
   }
 
-  Stop-Helium 'could not unpack the Firefox installer. Update Windows (tar.exe) or install 7-Zip, then run: helium --setup'
+  # 3. Mozilla's installer can unpack itself without installing anything.
+  #    (Only reached after the file was verified as Mozilla's.)
+  $extractDir = Join-Path $WorkDir 'extracted'
+  $proc = Start-Process -FilePath $SetupExe -ArgumentList "`"/ExtractDir=$extractDir`"" -Wait -PassThru
+  if ($proc.ExitCode -eq 0) {
+    foreach ($candidate in @((Join-Path $extractDir 'core'), $extractDir)) {
+      if (Test-Path (Join-Path $candidate 'firefox.exe')) { return $candidate }
+    }
+  }
+
+  Stop-Helium 'could not unpack the Firefox installer. Install 7-Zip (7-zip.org), then run: .\helium.cmd --setup'
+}
+
+# Returns where download.mozilla.org redirects to (the real installer URL).
+function Resolve-MozillaDownload([string]$Url) {
+  $request = [Net.HttpWebRequest]::Create($Url)
+  $request.Method = 'HEAD'
+  $request.AllowAutoRedirect = $false
+  try {
+    $response = $request.GetResponse()
+  } catch [Net.WebException] {
+    # PowerShell 7 (.NET) may report the redirect itself as an error.
+    $response = $_.Exception.Response
+    if (-not $response) { throw }
+  }
+  try {
+    $location = $response.Headers['Location']
+  } finally {
+    $response.Close()
+  }
+  if (-not $location -or $location -notmatch '^https://download-installer\.cdn\.mozilla\.net/pub/firefox/releases/') {
+    Stop-Helium "unexpected download location from Mozilla: $location"
+  }
+  return $location
+}
+
+# Is this file the installer Mozilla built? Prefer Windows' signature check;
+# if Windows can't finish it (e.g. it hasn't fetched the root certificate
+# yet), compare the SHA-256 against the checksums Mozilla publishes.
+function Test-MozillaInstaller([string]$File, [string]$InstallerUrl) {
+  $signature = Get-AuthenticodeSignature -FilePath $File
+  $signedByMozilla = $signature.SignerCertificate -and $signature.SignerCertificate.Subject -match 'O=Mozilla Corporation'
+  if ($signature.Status -eq 'Valid' -and $signedByMozilla) { return $true }
+  if ($signature.Status -eq 'HashMismatch' -or $signature.Status -eq 'NotSigned') {
+    Write-Log "signature check failed ($($signature.Status))"
+    return $false
+  }
+
+  Write-Log "Windows could not finish the signature check ($($signature.Status)); checking Mozilla's published checksum instead..."
+  if ($InstallerUrl -notmatch '^https://download-installer\.cdn\.mozilla\.net/pub/firefox/releases/([^/]+)/(.+)$') { return $false }
+  $release = $Matches[1]
+  $relative = [Uri]::UnescapeDataString($Matches[2])
+  $sumsFile = "$File.SHA256SUMS"
+  try {
+    Invoke-WebRequest -Uri "https://archive.mozilla.org/pub/firefox/releases/$release/SHA256SUMS" -OutFile $sumsFile -UseBasicParsing
+  } catch {
+    Write-Log "could not download Mozilla's checksums ($($_.Exception.Message))"
+    return $false
+  }
+  $expected = $null
+  foreach ($line in Get-Content -Path $sumsFile) {
+    if ($line -match '^([0-9a-fA-F]{64})\s+(.+)$' -and $Matches[2] -eq $relative) { $expected = $Matches[1]; break }
+  }
+  if (-not $expected) {
+    Write-Log "Mozilla's checksum list has no entry for $relative"
+    return $false
+  }
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $File).Hash
+  return ($actual -eq $expected.ToUpperInvariant())
 }
 
 function Install-Engine {
@@ -128,15 +196,15 @@ function Install-Engine {
     $setup = Join-Path $work 'firefox-setup.exe'
     Write-Log "downloading Firefox engine ($Product, $os, $LangCode)..."
     try {
-      Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
+      $installerUrl = Resolve-MozillaDownload $url
+      Invoke-WebRequest -Uri $installerUrl -OutFile $setup -UseBasicParsing
     } catch {
       Stop-Helium "download failed: $url ($($_.Exception.Message))"
     }
 
-    # Only ever unpack a build that Mozilla signed.
-    $signature = Get-AuthenticodeSignature -FilePath $setup
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Mozilla Corporation') {
-      Stop-Helium "the downloaded file is not a valid Mozilla-signed installer ($($signature.Status))"
+    # Only ever unpack a build that came from Mozilla.
+    if (-not (Test-MozillaInstaller $setup $installerUrl)) {
+      Stop-Helium 'the downloaded file could not be verified as Mozilla''s Firefox installer, so it was not used'
     }
 
     Write-Log 'unpacking...'
