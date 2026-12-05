@@ -37,6 +37,11 @@ jobs:
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
           if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) { throw 'MozillaBuild did not install' }
 
+      - name: Add Rust's Windows on ARM target
+        if: inputs.platform == 'windows-arm64'
+        shell: pwsh
+        run: rustup target add aarch64-pc-windows-msvc
+
       - name: Download and prepare the Firefox source
         shell: cmd
         run: C:\mozilla-build\msys2\usr\bin\bash.exe -lc "export PATH=/c/mozilla-build/bin:/c/mozilla-build/python3:$PATH && cd \"$(cygpath -u \"$GITHUB_WORKSPACE\")\" && ./hydrogen.sh fetch && ./hydrogen.sh prepare"

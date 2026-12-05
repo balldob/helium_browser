@@ -133,9 +133,18 @@ cmd_bootstrap() {
 
 # Cross-compiling for Windows on ARM needs Rust's ARM64 standard library.
 ensure_rust_target() {
-  if [[ $(platform) == windows && "${HYDROGEN_TARGET:-}" == arm64 ]] && command -v rustup >/dev/null; then
+  [[ $(platform) == windows && "${HYDROGEN_TARGET:-}" == arm64 ]] || return 0
+  local rustup
+  rustup="$(command -v rustup || true)"
+  # MozillaBuild's shell doesn't always have ~/.cargo/bin on its PATH.
+  if [[ -z $rustup && -n "${USERPROFILE:-}" ]]; then
+    rustup="$(cygpath -u "$USERPROFILE")/.cargo/bin/rustup.exe"
+  fi
+  if [[ -n $rustup && -x $rustup ]]; then
     log "making sure Rust can build for Windows on ARM…"
-    rustup target add aarch64-pc-windows-msvc
+    "$rustup" target add aarch64-pc-windows-msvc
+  else
+    log "rustup not found; if the build says the aarch64-pc-windows-msvc target is missing, run: rustup target add aarch64-pc-windows-msvc"
   fi
 }
 
