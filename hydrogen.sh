@@ -68,7 +68,9 @@ cmd_fetch() {
   fi
   [[ "$actual" == "$expected" ]] || die "checksum mismatch for $TARBALL (got $actual, expected $expected)"
   log "unpacking (~5 GB)…"
-  tar -xf "$BUILD_DIR/$TARBALL" -C "$BUILD_DIR"
+  # Decompress with xz and pipe into tar, so tar never spawns a helper process
+  # (that fails under MozillaBuild's MSYS2 on Windows).
+  xz -dc "$BUILD_DIR/$TARBALL" | tar -xf - -C "$BUILD_DIR"
   [[ -f "$SRC/mach" ]] || die "unpacked, but $SRC/mach is missing"
   rm -f "$BUILD_DIR/$TARBALL"
   log "source ready at $SRC"
