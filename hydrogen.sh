@@ -89,6 +89,11 @@ write_mozconfig() {
     if [[ "${HYDROGEN_SYSTEM_TOOLCHAIN:-}" == 1 ]]; then
       echo "ac_add_options --disable-bootstrap"
       echo "ac_add_options --without-wasm-sandboxed-libraries"
+    else
+      # Let configure download any missing toolchain pieces from Mozilla
+      # (e.g. the Windows App SDK for the target CPU). It's only on by
+      # default for Mozilla's own development checkouts.
+      echo "ac_add_options --enable-bootstrap"
     fi
     if [[ -f "$ROOT/mozconfigs/local" ]]; then
       echo
