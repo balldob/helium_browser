@@ -1,0 +1,14 @@
+diff -ruN a/browser/moz.configure b/browser/moz.configure
+--- a/browser/moz.configure	2026-12-05 17:13:11.618617648 +0000
++++ b/browser/moz.configure	2026-12-05 17:13:11.632096525 +0000
+@@ -11,7 +11,9 @@
+ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+-imply_option("MOZ_APP_VENDOR", "Mozilla")
++# Hydrogen: our own vendor name. It also names the profile folder
++# (e.g. %APPDATA%/Hydrogen on Windows), keeping Hydrogen separate from Firefox.
++imply_option("MOZ_APP_VENDOR", "Hydrogen")
+ imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")
+ # Include the DevTools client, not just the server (which is the default)
+ imply_option("MOZ_DEVTOOLS", "all")
