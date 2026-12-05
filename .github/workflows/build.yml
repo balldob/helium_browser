@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 360
     env:
       MOZILLABUILD: 'C:\mozilla-build\'
+      # Build in a short folder: some of Firefox's object paths are long, and
+      # under the checkout folder they pass Windows' 260-character limit.
+      HYDROGEN_BUILD_DIR: /d/h
       HYDROGEN_TARGET: ${{ inputs.platform == 'windows-arm64' && 'arm64' || '' }}
     steps:
       - uses: actions/checkout@v4

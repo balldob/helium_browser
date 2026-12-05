@@ -54,6 +54,8 @@ cd hydrogen
 2. Open `C:\mozilla-build\start-shell.bat`. Everything below runs in that window.
 3. Run the same commands as above. To build for Windows on ARM from an x64 PC, run
    `export HYDROGEN_TARGET=arm64` first.
+4. Keep the build folder's path short (for example `export HYDROGEN_BUILD_DIR=/c/h`), because
+   some of Firefox's file paths otherwise pass Windows' 260-character limit.
 
 Building on an ARM laptop itself is possible, but slow and hot, so GitHub Actions is the easier
 way to get a Windows on ARM build.
