@@ -37,6 +37,20 @@ jobs:
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
           if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) { throw 'MozillaBuild did not install' }
 
+      - name: Hide the runner's own Visual Studio
+        # Firefox builds against the Microsoft headers that mach bootstrap
+        # downloads. GitHub's image also has a newer Visual Studio, which some
+        # build scripts find on their own and which needs a newer clang than
+        # Firefox uses. Mozilla's own build machines have none installed.
+        shell: pwsh
+        run: |
+          foreach ($dir in 'C:\Program Files\Microsoft Visual Studio', 'C:\ProgramData\Microsoft\VisualStudio\Packages\_Instances') {
+            if (Test-Path $dir) {
+              Rename-Item -Path $dir -NewName ((Split-Path -Leaf $dir) + '.hidden')
+              Write-Host "hid $dir"
+            }
+          }
+
       - name: Add Rust's Windows on ARM target
         if: inputs.platform == 'windows-arm64'
         shell: pwsh
