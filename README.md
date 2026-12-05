@@ -1,122 +1,94 @@
-# Helium
+# Hydrogen
 
-A private, good-looking web browser built on the Firefox engine.
+**The lightest browser in the universe.** Hydrogen is a web browser compiled from Firefox's
+source code, with its own name, logo, ice-blue theme, start page and privacy defaults.
 
-![Helium's start page](docs/screenshot.png)
+<p align="center"><img src="assets/icons/hydrogen-256.png" width="128" alt="Hydrogen logo"></p>
 
-Helium is **official Firefox ESR** with a Helium layer on top: its own start page, theme, icon,
-privacy defaults and a separate profile. It downloads Firefox from Mozilla when you first run it,
-so you always get Mozilla's signed builds and security updates.
+Like other Firefox-based browsers (LibreWolf, Floorp, Zen), Hydrogen keeps Mozilla's engine as it
+is and adds its own layer: branding, a few small patches and default settings. Building it means
+compiling all of Firefox, so it takes a few hours and about 40 GB of disk the first time. Rebuilds
+after small changes take minutes.
 
-## Quick start (Linux and macOS)
+## What makes it Hydrogen
+
+| Area | Hydrogen |
+| --- | --- |
+| Name and logo | "Hydrogen" everywhere Firefox would say its own name: window titles, menus, About dialog, installer. The app is `hydrogen` / `hydrogen.exe` |
+| Look | Deep-navy surfaces with an ice-blue glow, rounded tabs and a pill-shaped address bar |
+| Start page | Built into the browser as `about:newtab` / `about:home`: your own shortcuts, a greeting, a choice of search engine and accent colours (Hydrogen, Deuterium, Tritium, Plasma, Ice) |
+| Privacy | Strict tracking protection, HTTPS-only mode, Global Privacy Control, DuckDuckGo by default, no telemetry, studies, Pocket or sponsored content, and uBlock Origin installed on first run |
+| Updates | No Mozilla auto-updates (they would turn Hydrogen back into Firefox). To update, bump `FIREFOX_VERSION` and rebuild |
+
+## Get a build without compiling (GitHub Actions)
+
+GitHub can build Hydrogen for you on its own machines, for free on public repositories:
+
+1. Open the repository's **Actions** tab and choose **Build Hydrogen**.
+2. Click **Run workflow** and pick `windows-arm64` (Surface Pro X, Copilot+ PCs and other Windows
+   on ARM laptops), `windows-x64` (most other Windows PCs) or `linux-x64`.
+3. When the run finishes (a few hours), download **hydrogen-…** under *Artifacts*. Unzip it and run
+   `hydrogen.exe` from the `hydrogen` folder.
+
+## Build it yourself
+
+You need about 40 GB of free disk, 16 GB of RAM (8 GB works, but slowly) and a few hours.
+
+**Linux and macOS**
 
 ```sh
-git clone https://github.com/balldob/helium_browser.git
-cd helium_browser
-./helium
+git clone https://github.com/balldob/helium_browser.git hydrogen
+cd hydrogen
+./hydrogen.sh fetch       # download Firefox's source from Mozilla and verify it
+./hydrogen.sh prepare     # apply Hydrogen's branding, files and patches
+./hydrogen.sh bootstrap   # install compilers and tools (Mozilla's script)
+./hydrogen.sh build       # compile (hours the first time)
+./hydrogen.sh run         # try it
+./hydrogen.sh package     # make dist/hydrogen-*.tar.xz or .dmg
 ```
 
-The first run downloads the engine (about 85 MB), then opens Helium. On Linux,
-`./helium --install-desktop` adds Helium to your app menu.
+**Windows**
 
-Requirements: `bash` and `curl`. On first launch Firefox shows its one-time Terms of Use notice,
-because the engine is Mozilla's software.
+1. Install [MozillaBuild](https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe),
+   Mozilla's Windows build environment.
+2. Open `C:\mozilla-build\start-shell.bat`. Everything below runs in that window.
+3. Run the same commands as above. To build for Windows on ARM from an x64 PC, run
+   `export HYDROGEN_TARGET=arm64` first.
 
-## Quick start (Windows 10 and 11)
-
-In PowerShell or Command Prompt:
-
-```powershell
-git clone https://github.com/balldob/helium_browser.git
-cd helium_browser
-.\helium.cmd
-```
-
-The first run downloads the engine (about 90 MB), then opens Helium. To add Helium to the Start
-menu and desktop, run:
-
-```powershell
-.\helium.cmd --install-shortcut
-```
-
-No admin rights or installer are needed. Helium checks that the download is signed by Mozilla,
-cuts the 7-Zip archive out of Mozilla's installer and unpacks it with Windows' built-in `tar.exe`
-(or 7-Zip if you have it), giving a portable copy in `%LOCALAPPDATA%\Helium`. Windows, macOS and
-Linux take the same options (on Windows, write `.\helium.cmd` instead of `./helium`).
-
-If the automatic download doesn't work, download the Firefox installer yourself from
-[mozilla.org](https://www.mozilla.org/firefox/all/#product-desktop-esr) and point Helium at it:
-
-```powershell
-.\helium.cmd --installer "$HOME\Downloads\Firefox Setup 153.8.0esr.exe"
-```
-
-It's checked the same way: it must be signed by Mozilla or match Mozilla's published checksums.
-
-## What Helium changes
-
-| Area | Helium |
-| --- | --- |
-| Start page | Helium page for new tabs and Home: your own shortcuts, a greeting, a choice of search engine and five accent colours named after noble gases (⚙ in the corner) |
-| Look | Dark theme with a helium-glow accent, rounded tabs, pill address bar, Helium icon and window title |
-| Search | DuckDuckGo by default (change it in Settings → Search) |
-| Tracking | Strict tracking protection: trackers, cryptominers, fingerprinters, email trackers; third-party cookies partitioned |
-| Connections | HTTPS-only mode, Global Privacy Control, no network prediction |
-| Telemetry | Telemetry, studies, Pocket, sponsored tiles and suggestions turned off |
-| Ad blocking | uBlock Origin installed from addons.mozilla.org on first run |
-| Profile | Separate from any Firefox you already use; restores your last session |
-
-Most of these are defaults you can still change in Helium's Settings.
-
-## Commands
-
-```
-./helium [URL...]           open Helium (URLs open in tabs)
-./helium --private          open a private window
-./helium --update           download the latest Firefox ESR and re-apply Helium
-./helium --where            show where the engine and profile live
-./helium --reset-profile    start over with a fresh profile
-./helium --uninstall        remove the engine and profile
-./helium --help             all options
-```
-
-Environment variables: `HELIUM_HOME` (data folder), `HELIUM_PROFILE`, `HELIUM_LANG` (e.g. `de`,
-`fr`, `pt-BR`) and `HELIUM_FIREFOX_PRODUCT` (`firefox-latest-ssl` for the regular release
-channel instead of ESR).
+Building on an ARM laptop itself is possible, but slow and hot, so GitHub Actions is the easier
+way to get a Windows on ARM build.
 
 ## How it works
 
 ```
-helium                         launcher for Linux and macOS: downloads Firefox, applies the layer, starts it
-helium.cmd, helium.ps1         the same launcher for Windows
-runtime/                       copied into the Firefox install on every launch
-  helium.cfg                   autoconfig: new-tab page, theme, window title, default prefs
-  defaults/pref/autoconfig.js  tells Firefox to load helium.cfg
-  distribution/policies.json   enterprise policies: privacy, search engine, bookmarks, uBlock Origin
-  helium/                      start page, theme stylesheet, logo
-assets/                        icons and the Linux desktop entry
+FIREFOX_VERSION         the Firefox release Hydrogen is built from (153.8.0esr)
+hydrogen.sh             fetch / prepare / bootstrap / build / run / package
+branding/hydrogen/      name, icons, installer art and default settings (browser/branding/hydrogen)
+hydrogen/               start page, theme stylesheet and policies, copied into the source
+patches/                small changes to Firefox's code that hook those files in
+mozconfigs/             build options (app name, branding, no updater or crash reporter)
+tools/make-branding.js  renders every image in branding/hydrogen from assets/hydrogen.svg
+.github/workflows/      the GitHub Actions build
 ```
 
-Data lives in `~/.local/share/helium` on Linux, `~/Library/Application Support/Helium` on
-macOS and `%LOCALAPPDATA%\Helium` on Windows. Firefox keeps updating itself in place, and Helium's layer is re-applied each launch.
+The patches:
 
-To customize further, edit the files in `runtime/` and restart Helium. You can also add your own
-`userChrome.css` to the profile's `chrome/` folder, as in Firefox.
+- `0001-hydrogen-start-page` serves Hydrogen's start page for `about:home` and `about:newtab`
+  (set `hydrogen.newtab.enabled` to `false` in `about:config` to get Firefox's page back).
+- `0002-hydrogen-theme` adds the ice-blue theme to the browser window's stylesheet.
+- `0003-hydrogen-policies` ships Hydrogen's enterprise policies in every build.
+
+To change the logo, edit `assets/hydrogen.svg` and run `node tools/make-branding.js`. To change
+build options for just your machine, put them in `mozconfigs/local` (it isn't committed).
 
 ## Notes
 
-- Tested on Linux x86-64 with Firefox 153 ESR. The Windows launcher's unpacking method was
-  tested against Mozilla's Windows installer, but the script itself hasn't been run on Windows
-  yet. The macOS path (download the `.dmg`, ad-hoc re-sign the modified app) hasn't been tested
-  on a Mac yet.
-- On Windows, the Start-menu shortcut starts the engine directly, so after editing `runtime/`,
-  run `helium.cmd` once to re-apply the changes. The window and taskbar may still show the
-  Firefox icon, since that comes from Mozilla's signed `firefox.exe`.
-- Some built-in Firefox pages (the private-browsing page, About dialog, error pages) still say
-  Firefox, because their text ships inside Mozilla's signed build.
-- Helium isn't affiliated with or endorsed by Mozilla. Firefox is a trademark of the Mozilla
-  Foundation. Helium doesn't redistribute Firefox; it downloads it from Mozilla on your machine.
+- Hydrogen isn't affiliated with or endorsed by Mozilla. Firefox is a trademark of the Mozilla
+  Foundation; Hydrogen uses its own name and artwork and doesn't use Mozilla's official branding.
+- macOS `.icns` icons and the Mac disk-image art still come from Mozilla's "unofficial" branding.
 
 ## License
 
-Helium's own files are MIT licensed (see `LICENSE`). Firefox is licensed under the MPL 2.0.
+Hydrogen's own files are MIT licensed (see `LICENSE`). Firefox's source code, including the parts
+of `branding/hydrogen` derived from Mozilla's unofficial branding, is licensed under the
+[MPL 2.0](https://mozilla.org/MPL/2.0/).

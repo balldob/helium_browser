@@ -1,6 +1,10 @@
-*.ps1 text eol=crlf
-*.cmd text eol=crlf
-helium text eol=lf
-*.sh text eol=lf
+# Hydrogen's scripts and patches are run by bash (also inside MozillaBuild on
+# Windows) and applied to Firefox's LF sources, so keep Unix line endings.
+* text=auto eol=lf
 *.png binary
 *.ico binary
+*.icns binary
+*.bmp binary
+*.jpg binary
+*.car binary
+branding/hydrogen/dsstore binary

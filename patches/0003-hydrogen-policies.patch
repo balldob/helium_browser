@@ -1,0 +1,23 @@
+diff -ruN a/browser/app/distribution/moz.build b/browser/app/distribution/moz.build
+--- a/browser/app/distribution/moz.build	2026-12-05 15:52:14.316451609 +0000
++++ b/browser/app/distribution/moz.build	2026-12-05 15:52:14.316569966 +0000
+@@ -8,3 +8,9 @@
+     FINAL_TARGET_FILES.distribution += [
+         "distribution.ini",
+     ]
++
++# Hydrogen: ship Hydrogen's enterprise policies (privacy defaults, search
++# engine, bookmarks, uBlock Origin) with every build.
++FINAL_TARGET_FILES.distribution += [
++    "policies.json",
++]
+diff -ruN a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+--- a/browser/installer/package-manifest.in	2026-12-05 15:52:14.316642546 +0000
++++ b/browser/installer/package-manifest.in	2026-12-05 15:52:14.316731010 +0000
+@@ -464,4 +464,6 @@
+ 
+ #if defined(BUILT_BY_MOZILLA)
+ @RESPATH@/distribution/*
++#else
++@RESPATH@/distribution/policies.json
+ #endif

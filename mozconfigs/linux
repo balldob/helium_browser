@@ -1,0 +1,2 @@
+# Hydrogen for Linux.
+ac_add_options --enable-default-toolkit=cairo-gtk3-wayland

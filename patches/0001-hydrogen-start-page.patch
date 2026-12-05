@@ -1,0 +1,26 @@
+diff -ruN a/browser/base/jar.mn b/browser/base/jar.mn
+--- a/browser/base/jar.mn	2026-12-05 15:52:14.315381467 +0000
++++ b/browser/base/jar.mn	2026-12-05 15:52:14.315478427 +0000
+@@ -31,6 +31,7 @@
+         content/browser/aboutTabCrashed.js            (content/aboutTabCrashed.js)
+         content/browser/aboutTabCrashed.xhtml         (content/aboutTabCrashed.xhtml)
+         content/browser/blanktab.html                 (content/blanktab.html)
++        content/browser/hydrogen/newtab.html          (content/hydrogen/newtab.html)
+         content/browser/browser.js                    (content/browser.js)
+ *       content/browser/browser.xhtml                 (content/browser.xhtml)
+         content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)
+diff -ruN a/browser/components/newtab/AboutNewTabRedirector.sys.mjs b/browser/components/newtab/AboutNewTabRedirector.sys.mjs
+--- a/browser/components/newtab/AboutNewTabRedirector.sys.mjs	2026-12-05 15:52:14.314408246 +0000
++++ b/browser/components/newtab/AboutNewTabRedirector.sys.mjs	2026-12-05 15:52:14.315275579 +0000
+@@ -425,6 +425,11 @@
+    * the newtab page has no effect on the result of this function.
+    */
+   get defaultURL() {
++    // Hydrogen: serve Hydrogen's own start page for about:home and about:newtab.
++    if (Services.prefs.getBoolPref("hydrogen.newtab.enabled", true)) {
++      return "chrome://browser/content/hydrogen/newtab.html";
++    }
++
+     if (this.remoteRendererEnabled) {
+       return "resource://newtab/data/content/remote-renderer-host.html";
+     }

@@ -1,0 +1,100 @@
+/* Hydrogen browser theme: deep navy surfaces with an ice-blue glow.
+ * Built into the browser (chrome://browser/skin/hydrogen.css) and imported
+ * by browser.css, so it only applies to the browser window. */
+
+:root {
+  --hydrogen-bg: #070b14;
+  --hydrogen-surface: #0f1726;
+  --hydrogen-surface-2: #17233a;
+  --hydrogen-surface-3: #22314d;
+  --hydrogen-text: #e6f1ff;
+  --hydrogen-muted: #8fa6c4;
+  --hydrogen-glow: #5cc8ff;       /* ice blue */
+  --hydrogen-glow-2: #3d6bff;
+
+  --lwt-accent-color: var(--hydrogen-bg) !important;
+  --lwt-text-color: var(--hydrogen-text) !important;
+  --toolbox-bgcolor: var(--hydrogen-bg) !important;
+  --toolbox-bgcolor-inactive: var(--hydrogen-bg) !important;
+  --toolbox-textcolor: var(--hydrogen-text) !important;
+  --toolbox-textcolor-inactive: var(--hydrogen-muted) !important;
+  --toolbar-bgcolor: var(--hydrogen-surface) !important;
+  --toolbar-color: var(--hydrogen-text) !important;
+  --toolbar-field-background-color: var(--hydrogen-surface-2) !important;
+  --toolbar-field-color: var(--hydrogen-text) !important;
+  --toolbar-field-focus-background-color: var(--hydrogen-surface-2) !important;
+  --toolbar-field-focus-color: var(--hydrogen-text) !important;
+  --toolbar-field-focus-border-color: var(--hydrogen-glow) !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbarbutton-icon-fill: var(--hydrogen-text) !important;
+  --toolbarbutton-hover-background: color-mix(in srgb, var(--hydrogen-text) 10%, transparent) !important;
+  --toolbarbutton-active-background: color-mix(in srgb, var(--hydrogen-text) 18%, transparent) !important;
+  --toolbarbutton-icon-fill-attention: var(--hydrogen-glow) !important;
+  --tab-selected-bgcolor: var(--hydrogen-surface) !important;
+  --tab-selected-textcolor: var(--hydrogen-text) !important;
+  --tab-hover-background-color: color-mix(in srgb, var(--hydrogen-text) 7%, transparent) !important;
+  --tab-loading-fill: var(--hydrogen-glow) !important;
+  --focus-outline-color: var(--hydrogen-glow) !important;
+  --color-accent-primary: var(--hydrogen-glow) !important;
+  --color-accent-primary-hover: #8fdbff !important;
+  --color-accent-primary-active: #bff0ff !important;
+  --button-text-color-primary: #04101f !important;
+  --arrowpanel-background: var(--hydrogen-surface) !important;
+  --arrowpanel-color: var(--hydrogen-text) !important;
+  --arrowpanel-border-color: var(--hydrogen-surface-3) !important;
+  --urlbarView-highlight-background: color-mix(in srgb, var(--hydrogen-glow) 22%, transparent) !important;
+  --urlbarView-highlight-color: var(--hydrogen-text) !important;
+  --chrome-content-separator-color: var(--hydrogen-bg) !important;
+  --sidebar-background-color: var(--hydrogen-bg) !important;
+  --sidebar-text-color: var(--hydrogen-text) !important;
+  --tabs-navbar-separator-color: transparent !important;
+}
+
+#navigator-toolbox {
+  border-bottom: none !important;
+}
+
+/* Rounded, softly-lit tabs. */
+.tabbrowser-tab .tab-background {
+  border-radius: 9px !important;
+}
+.tabbrowser-tab[selected] .tab-background {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hydrogen-glow) 35%, transparent),
+    0 0 12px -4px color-mix(in srgb, var(--hydrogen-glow) 60%, transparent) !important;
+}
+.tabbrowser-tab[selected] .tab-label {
+  font-weight: 600;
+}
+
+/* Address bar: pill-shaped with a glow when focused. */
+#urlbar:not([open]) > .urlbar-background {
+  border-radius: 999px !important;
+}
+#urlbar[focused]:not([open]) > .urlbar-background {
+  outline: none !important;
+  border: 1px solid color-mix(in srgb, var(--hydrogen-glow) 70%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hydrogen-glow) 20%, transparent) !important;
+}
+#urlbar[open] > .urlbar-background {
+  border-radius: 14px !important;
+  border: 1px solid var(--hydrogen-surface-3) !important;
+}
+
+.urlbarView-row[selected] {
+  border-radius: 8px !important;
+}
+
+/* Accent on the loading throbber and progress. */
+.tab-throbber[busy]::before {
+  fill: var(--hydrogen-glow) !important;
+}
+
+#PersonalToolbar {
+  background: var(--hydrogen-surface) !important;
+}
+
+/* Private windows get a violet edge. */
+:root[privatebrowsingmode="temporary"] #navigator-toolbox {
+  box-shadow: inset 0 2px 0 #b28cff !important;
+}

@@ -1,2 +1,5 @@
+build/
+dist/
+mozconfigs/local
 .DS_Store
 *.log

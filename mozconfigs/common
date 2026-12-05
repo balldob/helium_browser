@@ -1,0 +1,17 @@
+# Hydrogen: settings shared by every platform.
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/hydrogen
+ac_add_options --with-app-name=hydrogen
+ac_add_options --with-app-basename=Hydrogen
+ac_add_options --with-distribution-id=io.github.hydrogen-browser
+
+ac_add_options --enable-release
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-tests
+
+# Hydrogen doesn't use Mozilla's update and crash-report servers.
+ac_add_options --disable-updater
+ac_add_options --disable-crashreporter
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-hydrogen

@@ -1,0 +1,2 @@
+# Hydrogen for Windows. Build inside MozillaBuild's shell.
+# hydrogen.sh adds --target=aarch64-pc-windows-msvc when HYDROGEN_TARGET=arm64.
