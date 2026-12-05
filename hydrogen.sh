@@ -165,7 +165,7 @@ cmd_package() {
   mkdir -p "$ROOT/dist"
   local f found=0
   for f in "$SRC"/obj-hydrogen/dist/hydrogen-*.{tar.xz,tar.bz2,zip,dmg}; do
-    [[ -f "$f" ]] || continue
+    [[ -f "$f" && $f != *xpt_artifacts* ]] || continue
     cp "$f" "$ROOT/dist/"
     log "packaged dist/$(basename "$f")"
     found=1
