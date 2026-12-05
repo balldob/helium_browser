@@ -128,9 +128,19 @@ cmd_prepare() {
 
 cmd_bootstrap() {
   mach --no-interactive bootstrap --application-choice=browser
+  ensure_rust_target
+}
+
+# Cross-compiling for Windows on ARM needs Rust's ARM64 standard library.
+ensure_rust_target() {
+  if [[ $(platform) == windows && "${HYDROGEN_TARGET:-}" == arm64 ]] && command -v rustup >/dev/null; then
+    log "making sure Rust can build for Windows on ARM…"
+    rustup target add aarch64-pc-windows-msvc
+  fi
 }
 
 cmd_build() {
+  ensure_rust_target
   log "building Hydrogen (the first build takes a few hours)…"
   mach build
   log "done! start it with: ./hydrogen.sh run"
