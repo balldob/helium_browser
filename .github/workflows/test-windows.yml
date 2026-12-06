@@ -67,19 +67,22 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
           }
           $profileDir = (Resolve-Path profile).Path
-          $p = Start-Process app\hydrogen\hydrogen.exe -ArgumentList '-no-remote', '-profile', "`"$profileDir`"" -PassThru
-          Start-Sleep -Seconds 25
+          # hydrogen.exe first starts a small launcher, which starts the real
+          # browser process and exits, so look at all hydrogen processes.
+          Start-Process app\hydrogen\hydrogen.exe -ArgumentList '-no-remote', '-profile', "`"$profileDir`"", 'https://example.org'
+          Start-Sleep -Seconds 30
           Shot 'window'
-          if ($p.HasExited) { throw "Hydrogen quit by itself (exit code $($p.ExitCode))" }
-          Get-Process hydrogen | Format-Table Id, ProcessName, MainWindowTitle, @{n='MB';e={[int]($_.WorkingSet64 / 1MB)}}
-          $title = (Get-Process -Id $p.Id).MainWindowTitle
-          Write-Host "window title: $title"
+          $procs = @(Get-Process hydrogen -ErrorAction SilentlyContinue)
+          $procs | Format-Table Id, ProcessName, MainWindowTitle, @{n='MB';e={[int]($_.WorkingSet64 / 1MB)}}
+          if ($procs.Count -eq 0) { throw 'Hydrogen is not running 30 seconds after starting it' }
+          Write-Host "window title: $(($procs | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle)"
           Stop-Process -Name hydrogen -Force
           Start-Sleep -Seconds 3
 
           # The start page on its own, rendered headless.
-          $p = Start-Process app\hydrogen\hydrogen.exe -ArgumentList '--headless', '-no-remote', '-profile', "`"$profileDir`"", '--window-size=1280,800', '--screenshot', "`"$((Resolve-Path shots).Path)\newtab.png`"", 'about:newtab' -Wait -PassThru
+          $p = Start-Process app\hydrogen\hydrogen.exe -ArgumentList '--wait-for-browser', '--headless', '-no-remote', '-profile', "`"$profileDir`"", '--window-size=1280,800', '--screenshot', "`"$((Resolve-Path shots).Path)\newtab.png`"", 'about:newtab' -Wait -PassThru
           Write-Host "headless screenshot exit code: $($p.ExitCode)"
+          for ($i = 0; $i -lt 30 -and -not (Test-Path shots\newtab.png); $i++) { Start-Sleep -Seconds 2 }
           Get-ChildItem shots
 
       - name: Print small copies of the screenshots (for reading from the log)
