@@ -18,11 +18,13 @@
 #   HYDROGEN_TARGET  on Windows, "arm64" builds for Windows on ARM
 #   HYDROGEN_SYSTEM_TOOLCHAIN=1  use the compilers already installed instead of
 #                    letting Mozilla's build system download its own
+#   HYDROGEN_FIREFOX_VERSION  build this Firefox release instead of the one in
+#                    FIREFOX_VERSION (e.g. 153.9.0esr)
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="$(tr -d '[:space:]' < "$ROOT/FIREFOX_VERSION")"
+VERSION="${HYDROGEN_FIREFOX_VERSION:-$(tr -d '[:space:]' < "$ROOT/FIREFOX_VERSION")}"
 ARCHIVE="https://archive.mozilla.org/pub/firefox/releases/$VERSION"
 TARBALL="firefox-$VERSION.source.tar.xz"
 BUILD_DIR="${HYDROGEN_BUILD_DIR:-$ROOT/build}"
@@ -174,7 +176,7 @@ cmd_package() {
 }
 
 usage() {
-  sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in

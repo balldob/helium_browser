@@ -18,7 +18,32 @@ after small changes take minutes.
 | Look | Deep-navy surfaces with an ice-blue glow, rounded tabs and a pill-shaped address bar |
 | Start page | Built into the browser as `about:newtab` / `about:home`: your own shortcuts, a greeting, a choice of search engine and accent colours (Hydrogen, Deuterium, Tritium, Plasma, Ice) |
 | Privacy | Strict tracking protection, HTTPS-only mode, Global Privacy Control, DuckDuckGo by default, no telemetry, studies, Pocket or sponsored content, and uBlock Origin installed on first run |
-| Updates | No Mozilla auto-updates (they would turn Hydrogen back into Firefox). To update, bump `FIREFOX_VERSION` and rebuild |
+| Updates | Automatic: when Mozilla releases a new Firefox ESR, GitHub builds a new Hydrogen on it and installed copies update themselves (see below). Mozilla's own updater is off, since it would turn Hydrogen back into Firefox |
+
+## Install on Windows (updates itself)
+
+Open **PowerShell** and run:
+
+```powershell
+irm https://github.com/balldob/hydrogen_browser/releases/latest/download/hydrogen-update.ps1 | iex
+```
+
+This installs Hydrogen into `%LOCALAPPDATA%\Programs\Hydrogen` (no admin rights needed), adds Start
+menu and desktop shortcuts, and adds a **Hydrogen Update** task to Windows' Task Scheduler. The task
+checks for a new release when you sign in and every 6 hours. If there is one and Hydrogen is
+closed, it downloads it, checks its SHA-256 checksum and swaps it in; a notification tells you when
+that happens. Your bookmarks and settings live in `%APPDATA%\Hydrogen` and are kept.
+
+To uninstall, use **Settings → Apps → Installed apps → Hydrogen**.
+
+### How new versions get made
+
+`.github/workflows/release.yml` runs every day. It asks Mozilla for the newest Firefox ESR, and if
+Hydrogen doesn't have a release for it yet, it builds Hydrogen on it, publishes a GitHub release
+(`hydrogen-windows-arm64.zip`, `hydrogen-update.ps1` and `SHA256SUMS`), moves `FIREFOX_VERSION`
+up, then installs the release on a Windows on ARM machine to check the updater works. If a new
+Firefox needs changes to Hydrogen's patches, the build fails, GitHub emails you, and nothing is
+released. You can also start it by hand from **Actions → Release Hydrogen → Run workflow**.
 
 ## Get a build without compiling (GitHub Actions)
 
@@ -37,7 +62,7 @@ You need about 40 GB of free disk, 16 GB of RAM (8 GB works, but slowly) and a f
 **Linux and macOS**
 
 ```sh
-git clone https://github.com/balldob/helium_browser.git hydrogen
+git clone https://github.com/balldob/hydrogen_browser.git hydrogen
 cd hydrogen
 ./hydrogen.sh fetch       # download Firefox's source from Mozilla and verify it
 ./hydrogen.sh prepare     # apply Hydrogen's branding, files and patches
@@ -70,7 +95,8 @@ hydrogen/               start page, theme stylesheet and policies, copied into t
 patches/                small changes to Firefox's code that hook those files in
 mozconfigs/             build options (app name, branding, no updater or crash reporter)
 tools/make-branding.js  renders every image in branding/hydrogen from assets/hydrogen.svg
-.github/workflows/      the GitHub Actions build
+windows/                hydrogen-update.ps1, the Windows installer and updater
+.github/workflows/      build.yml (build on demand), release.yml (daily release check), test-windows.yml
 ```
 
 The patches:

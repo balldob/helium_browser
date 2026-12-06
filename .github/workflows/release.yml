@@ -1,0 +1,172 @@
+# Keeps Hydrogen on the newest Firefox ESR. Every day this checks Mozilla's
+# version list; when a new Firefox ESR is out it builds Hydrogen on it,
+# publishes a GitHub release, and moves FIREFOX_VERSION up. Installed copies
+# pick the release up through windows/hydrogen-update.ps1.
+#
+# If a new Firefox needs changes to Hydrogen's patches, the build fails and
+# GitHub emails the repository owner; FIREFOX_VERSION stays where it was.
+name: Release Hydrogen
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and release even if there's no new Firefox
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
+        run: |
+          current="$(tr -d '[:space:]' < FIREFOX_VERSION)"
+          latest="$(curl -fsSL --retry 3 https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .FIREFOX_ESR)"
+          if ! [[ $latest =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?esr$ ]]; then
+            echo "::error::unexpected Firefox ESR version from Mozilla: '$latest'"
+            exit 1
+          fi
+          echo "Hydrogen is on Firefox $current; the newest Firefox ESR is $latest"
+
+          tag="v$latest"
+          released=false
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --silent 2>/dev/null; then released=true; fi
+
+          build=false
+          if [[ $released == false ]]; then
+            build=true
+          elif [[ $FORCE == true ]]; then
+            build=true
+            tag="$tag-r$GITHUB_RUN_NUMBER"
+          fi
+          echo "build=$build tag=$tag"
+          {
+            echo "version=$latest"
+            echo "build=$build"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: windows-arm64
+      firefox_version: ${{ needs.check.outputs.version }}
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: hydrogen-windows-arm64
+          path: downloaded
+
+      - name: Gather the release files
+        run: |
+          mkdir assets
+          zip="$(ls downloaded/hydrogen-*.zip | grep -v xpt_artifacts | head -n1)"
+          [[ -n $zip ]] || { echo "::error::no hydrogen zip in the build"; exit 1; }
+          cp "$zip" assets/hydrogen-windows-arm64.zip
+          cp windows/hydrogen-update.ps1 assets/
+          (cd assets && sha256sum hydrogen-windows-arm64.zip hydrogen-update.ps1 > SHA256SUMS)
+          cat assets/SHA256SUMS
+
+      - name: Move FIREFOX_VERSION up
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if [[ "$(tr -d '[:space:]' < FIREFOX_VERSION)" == "$VERSION" ]]; then exit 0; fi
+          echo "$VERSION" > FIREFOX_VERSION
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Update to Firefox $VERSION"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          cat > notes.md <<EOF
+          Hydrogen built on Firefox ${VERSION} ([Mozilla's release notes](https://www.firefox.com/en-US/firefox/${VERSION%esr}/releasenotes/)).
+
+          **Install or update on Windows** (keeps itself up to date afterwards). In PowerShell:
+
+          \`\`\`powershell
+          irm https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/hydrogen-update.ps1 | iex
+          \`\`\`
+
+          Or download \`hydrogen-windows-arm64.zip\`, unzip it and run \`hydrogen\\hydrogen.exe\`.
+          EOF
+          gh release create "$TAG" assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Hydrogen ${VERSION}" \
+            --notes-file notes.md \
+            --latest
+
+  # Installs the new release with the updater on a real Windows on ARM PC, the
+  # way a user would, and checks that it worked.
+  try-updater:
+    needs: release
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - name: Install with the one-line command
+        shell: powershell
+        run: |
+          irm "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/hydrogen-update.ps1" | iex
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\Hydrogen'
+          Get-Content (Join-Path $root 'update.log')
+          if (-not (Test-Path (Join-Path $root 'app\hydrogen.exe'))) { throw 'hydrogen.exe was not installed' }
+          if (-not (Get-ScheduledTask -TaskName 'Hydrogen Update' -ErrorAction SilentlyContinue)) { throw 'the update task was not registered' }
+          Write-Host "installed: $(Get-Content (Join-Path $root 'release.txt'))"
+
+      - name: Run the scheduled update (should find nothing new)
+        shell: powershell
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\Hydrogen'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'hydrogen-update.ps1')
+          Get-Content (Join-Path $root 'update.log') -Tail 1
+          if (-not ((Get-Content (Join-Path $root 'update.log') -Tail 1) -match 'up to date')) { throw 'expected "up to date"' }
+
+      - name: Start it
+        shell: powershell
+        run: |
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Hydrogen\app\hydrogen.exe'
+          $p = Start-Process $exe -ArgumentList '--version' -RedirectStandardOutput version.txt -Wait -PassThru -NoNewWindow
+          Get-Content version.txt
+          if ($p.ExitCode -ne 0) { throw "hydrogen --version exited with $($p.ExitCode)" }
+
+      - name: Uninstall
+        shell: powershell
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\Hydrogen'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'hydrogen-update.ps1') -Uninstall
+          if (Test-Path $root) { throw 'uninstall left files behind' }

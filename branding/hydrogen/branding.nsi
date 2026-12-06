@@ -11,8 +11,8 @@
 !define BrandFullNameInternal "Hydrogen"
 !define BrandFullName         "Hydrogen"
 !define CompanyName           "Hydrogen Project"
-!define URLInfoAbout          "https://github.com/balldob/helium_browser"
-!define HelpLink              "https://github.com/balldob/helium_browser/issues"
+!define URLInfoAbout          "https://github.com/balldob/hydrogen_browser"
+!define HelpLink              "https://github.com/balldob/hydrogen_browser/issues"
 
 !define URLStubDownloadX86 "https://download.mozilla.org/?os=win&lang=${AB_CD}&product=firefox-latest"
 !define URLStubDownloadAMD64 "https://download.mozilla.org/?os=win64&lang=${AB_CD}&product=firefox-latest"

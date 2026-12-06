@@ -46,8 +46,8 @@ pref("browser.ping-centre.telemetry", false);
 // Firefox. Update by rebuilding Hydrogen on a newer Firefox version.
 pref("app.update.enabled", false);
 pref("app.update.auto", false);
-pref("app.update.url.manual", "https://github.com/balldob/helium_browser");
-pref("app.update.url.details", "https://github.com/balldob/helium_browser");
+pref("app.update.url.manual", "https://github.com/balldob/hydrogen_browser");
+pref("app.update.url.details", "https://github.com/balldob/hydrogen_browser");
 
 // Number of usages of the web console.
 // If this is less than 5, then pasting code into the web console is disabled

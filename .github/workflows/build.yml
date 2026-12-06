@@ -14,6 +14,16 @@ on:
           - windows-arm64
           - windows-x64
           - linux-x64
+  # Also used by release.yml to build new versions.
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        required: true
+      firefox_version:
+        description: Firefox release to build instead of the one in FIREFOX_VERSION
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -29,6 +39,7 @@ jobs:
       # under the checkout folder they pass Windows' 260-character limit.
       HYDROGEN_BUILD_DIR: /d/h
       HYDROGEN_TARGET: ${{ inputs.platform == 'windows-arm64' && 'arm64' || '' }}
+      HYDROGEN_FIREFOX_VERSION: ${{ inputs.firefox_version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +92,8 @@ jobs:
     if: inputs.platform == 'linux-x64'
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    env:
+      HYDROGEN_FIREFOX_VERSION: ${{ inputs.firefox_version }}
     steps:
       - name: Free disk space (a Firefox build needs ~30 GB)
         run: |
